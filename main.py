@@ -1,4 +1,3 @@
-
 from app.config.database import SessionLocal, create_db_and_tables
 from app.models.usuarios import Usuario
 from app.api import chamados_routes
@@ -6,6 +5,8 @@ from app.api import chamados_routes
 from fastapi import FastAPI
 # pyrefly: ignore [missing-import]
 from fastapi.middleware.cors import CORSMiddleware
+# 💡 IMPORTANTE: Adicionamos o FileResponse aqui no topo para o Python não dar erro!
+from fastapi.responses import FileResponse 
 
 app = FastAPI(title="Kanban API")
 
@@ -45,3 +46,8 @@ def startup_event():
     finally:
         db.close()
         print("\n🔒 Conexão com o banco fechada de forma segura.")
+
+# 🌐 Rota que serve o seu HTML visual direto na página inicial!
+@app.get("/")
+async def read_index():
+    return FileResponse("index.html")
