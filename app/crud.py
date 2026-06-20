@@ -1,37 +1,42 @@
-from app.config.database import SessionLocal, create_db_and_tables
-from app.models.usuarios import Usuario
+from sqlalchemy.orm import Session
+from app.models.chamados import Chamados
 
-def main():
-    print("🚀 1. Conectando e criando tabelas na nuvem (Neon/Postgres)...")
-    create_db_and_tables()
-    print("✅ Tabelas verificadas/criadas com sucesso!")
-
-    print("\n👥 2. Verificando carga inicial de usuários (Seeding)...")
-    session = SessionLocal()
+# Função especialista em criar um chamado no banco
+def criar_chamado(db: Session, titulo: str, descricao: str):
     
-    try:
-        # Verifica se o usuário padrão já existe para não duplicar
-        usuario_existente = session.query(Usuario).first()
+    # 1. Instanciamos o modelo Chamados.
+    # É aqui que a mágica do "Usuário Fantasma" acontece: fixamos o usuario_id=1
+    # e definimos que todo chamado novo nasce na coluna "A Fazer".
+    novo_chamado = Chamados(
+        titulo=titulo,
+        descricao=descricao,
+        status="A Fazer",
+        usuario_id=1  # Vinculado diretamente ao Admin Padrão que criamos na main
+    )
+    
+    # 2. Colocamos o objeto na fila de espera da sessão
+    db.add(novo_chamado)
+    
+    # 3. Mandamos o comando definitivo (INSERT) para a nuvem da AWS/Neon
+    db.commit()
+    
+    # 4. Atualizamos o nosso objeto Python com as informações que o banco gerou
+    # (como o ID automático do chamado e a data de criação)
+    db.refresh(novo_chamado)
+    
+    # 5. Devolvemos o chamado prontinho para quem chamou a função
+    return novo_chamado
 
-        if not usuario_existente:
-            print("ℹ️ Nenhum usuário encontrado. Criando o Usuário Fantasma...")
-            usuario_fantasma = Usuario(
-                nome="Admin Padrão",
-                email="admin@kanban.com",
-                senha_hash="admin"
-            )
-            session.add(usuario_fantasma)
-            session.commit()
-            print("🎉 Usuário Fantasma ('Admin Padrão') salvo com sucesso no ID 1!")
-        else:
-            print(f"✅ O banco já possui usuários. Usuário atual: {usuario_existente.nome} (ID: {usuario_existente.id})")
 
-    except Exception as e:
-        session.rollback()
-        print(f"❌ Erro ao inicializar o banco: {e}")
-    finally:
-        session.close()
-        print("\n🔒 Conexão com o banco fechada de forma segura.")
+def atualizar_status_processo(db: Session, novo_status: str, chamado_id: str):
+    id = chamado_id
+    condicao_chamado_processo = db.query(Chamados).filter_by(id= chamado_id ).first()
 
-if __name__ == "__main__":
-    main()
+    if condicao_chamado_processo:
+
+        condicao_chamado_processo.status = novo_status
+
+        db.commit()
+        db.refresh(condicao_chamado_processo)
+    
+    return condicao_chamado_processo
