@@ -1,5 +1,13 @@
 from app.config.database import SessionLocal, create_db_and_tables
 from app.models.usuarios import Usuario
+from app.api import chamados_routes
+from fastapi import FastAPI
+
+app = FastAPI(title="Kanban API")
+
+app.include_router(chamados_routes.router)
+
+@app.on_event("startup")
 
 def main():
     print("🚀 1. Conectando e criando tabelas na nuvem (Neon/Postgres)...")
