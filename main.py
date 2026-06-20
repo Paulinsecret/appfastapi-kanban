@@ -1,45 +1,44 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware  # <-- Importa o segurança do CORS
 from app.config.database import SessionLocal, create_db_and_tables
 from app.models.usuarios import Usuario
 from app.api import chamados_routes
-from fastapi import FastAPI
 
 app = FastAPI(title="Kanban API")
 
+# 🚨 CONFIGURAÇÃO DO CORS (Libera a conversa entre o Front-end e o Back-end)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],      # Autoriza qualquer página (incluindo seu index.html local)
+    allow_credentials=True,
+    allow_methods=["*"],      # Autoriza GET, POST, PATCH, OPTIONS, etc.
+    allow_headers=["*"],      # Autoriza todos os cabeçalhos de requisição
+)
+
+# Inclui as rotas DEPOIS de configurar o CORS
 app.include_router(chamados_routes.router)
 
 @app.on_event("startup")
-
-def main():
+def startup_event():
     print("🚀 1. Conectando e criando tabelas na nuvem (Neon/Postgres)...")
     create_db_and_tables()
-    print("✅ Tabelas verificadas/criadas com sucesso!")
 
     print("\n👥 2. Verificando carga inicial de usuários (Seeding)...")
-    session = SessionLocal()
-    
+    db = SessionLocal()
     try:
-        # Verifica se o usuário padrão já existe para não duplicar
-        usuario_existente = session.query(Usuario).first()
-
-        if not usuario_existente:
-            print("ℹ️ Nenhum usuário encontrado. Criando o Usuário Fantasma...")
-            usuario_fantasma = Usuario(
+        admin_existe = db.query(Usuario).filter_by(id=1).first()
+        if not admin_existe:
+            admin = Usuario(
                 nome="Admin Padrão",
                 email="admin@kanban.com",
-                senha_hash="admin"
+                senha_hash="scrypt:32768:8:1$pGv1...", 
+                is_admin=True
             )
-            session.add(usuario_fantasma)
-            session.commit()
-            print("🎉 Usuário Fantasma ('Admin Padrão') salvo com sucesso no ID 1!")
+            db.add(admin)
+            db.commit()
+            print("🌱 Usuário 'Admin Padrão' criado com sucesso!")
         else:
-            print(f"✅ O banco já possui usuários. Usuário atual: {usuario_existente.nome} (ID: {usuario_existente.id})")
-
-    except Exception as e:
-        session.rollback()
-        print(f"❌ Erro ao inicializar o banco: {e}")
+            print(f"✅ O banco já possui usuários. Usuário atual: {admin_existe.nome} (ID: {admin_existe.id})")
     finally:
-        session.close()
+        db.close()
         print("\n🔒 Conexão com o banco fechada de forma segura.")
-
-if __name__ == "__main__":
-    main()

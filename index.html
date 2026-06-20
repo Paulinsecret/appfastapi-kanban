@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban Chamados</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* slate-900 */
+            color: #f8fafc; /* slate-50 */
+        }
+        
+        /* Estilização da barra de rolagem */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; /* slate-800 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; /* slate-600 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* slate-500 */
+        }
+
+        /* Efeitos visuais do Drag and Drop */
+        .dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+        
+        .column-drop-zone {
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+            border: 2px border-transparent;
+        }
+        
+        .column-drop-zone.drag-over {
+            background-color: rgba(51, 65, 85, 0.5); /* slate-700 with opacity */
+            border: 2px dashed #3b82f6; /* blue-500 */
+            border-radius: 0.5rem;
+        }
+
+        /* Efeito de vidro (Glassmorphism) para o Modal */
+        .glass {
+            background: rgba(30, 41, 59, 0.7); /* slate-800 */
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Animações dos Toasts (Notificações) */
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        .toast-enter {
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .toast-exit {
+            animation: fadeOut 0.3s forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Cabeçalho (Header) -->
+    <header class="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center font-bold text-xl shadow-lg shadow-blue-500/30">
+                    K
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
+                    Kanban Board
+                </h1>
+            </div>
+            <button onclick="openModal()" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg font-medium transition-all shadow-lg shadow-blue-600/30 flex items-center gap-2 transform hover:-translate-y-0.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                Novo Chamado
+            </button>
+        </div>
+    </header>
+
+    <!-- Área Principal do Kanban -->
+    <main class="flex-1 p-6 overflow-x-auto">
+        <div class="max-w-7xl mx-auto flex gap-6 h-full items-start" id="kanban-board">
+            
+            <!-- Coluna: A Fazer -->
+            <div class="flex-1 min-w-[320px] max-w-[400px] bg-slate-800/50 rounded-xl border border-slate-700/50 flex flex-col max-h-[calc(100vh-8rem)]">
+                <div class="p-4 border-b border-slate-700/50 flex justify-between items-center bg-slate-800/80 rounded-t-xl">
+                    <h2 class="font-semibold text-slate-200 flex items-center gap-2 select-none">
+                        <span class="w-3 h-3 rounded-full bg-yellow-500"></span>
+                        A Fazer
+                    </h2>
+                    <span id="count-todo" class="bg-slate-700 text-slate-300 text-xs py-1 px-2.5 rounded-full font-medium" title="Contador de chamados">0</span>
+                </div>
+                <div id="col-todo" data-status="A Fazer" class="column-drop-zone flex-1 p-3 overflow-y-auto flex flex-col gap-3 min-h-[150px]">
+                    <!-- Os cartões serão injetados aqui -->
+                </div>
+            </div>
+
+            <!-- Coluna: Em processo -->
+            <div class="flex-1 min-w-[320px] max-w-[400px] bg-slate-800/50 rounded-xl border border-slate-700/50 flex flex-col max-h-[calc(100vh-8rem)]">
+                <div class="p-4 border-b border-slate-700/50 flex justify-between items-center bg-slate-800/80 rounded-t-xl">
+                    <h2 class="font-semibold text-slate-200 flex items-center gap-2 select-none">
+                        <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                        Em processo
+                    </h2>
+                    <span id="count-in-progress" class="bg-slate-700 text-slate-300 text-xs py-1 px-2.5 rounded-full font-medium" title="Contador de chamados">0</span>
+                </div>
+                <div id="col-in-progress" data-status="Em processo" class="column-drop-zone flex-1 p-3 overflow-y-auto flex flex-col gap-3 min-h-[150px]">
+                    <!-- Os cartões serão injetados aqui -->
+                </div>
+            </div>
+
+            <!-- Coluna: Concluído -->
+            <div class="flex-1 min-w-[320px] max-w-[400px] bg-slate-800/50 rounded-xl border border-slate-700/50 flex flex-col max-h-[calc(100vh-8rem)]">
+                <div class="p-4 border-b border-slate-700/50 flex justify-between items-center bg-slate-800/80 rounded-t-xl">
+                    <h2 class="font-semibold text-slate-200 flex items-center gap-2 select-none">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                        Concluído
+                    </h2>
+                    <span id="count-done" class="bg-slate-700 text-slate-300 text-xs py-1 px-2.5 rounded-full font-medium" title="Contador de chamados">0</span>
+                </div>
+                <div id="col-done" data-status="Concluído" class="column-drop-zone flex-1 p-3 overflow-y-auto flex flex-col gap-3 min-h-[150px]">
+                    <!-- Os cartões serão injetados aqui -->
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal Novo Chamado -->
+    <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <!-- Fundo escuro interativo -->
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onclick="closeModal()"></div>
+        
+        <!-- Conteúdo do Modal -->
+        <div class="glass w-full max-w-md rounded-2xl p-6 relative z-10 shadow-2xl transform transition-all scale-95 opacity-0" id="modal-content">
+            <div class="flex justify-between items-center mb-5">
+                <h3 class="text-xl font-bold text-white">Criar Novo Chamado</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors bg-slate-800 p-1.5 rounded-lg hover:bg-slate-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <form id="form-chamado" onsubmit="handleCreate(event)">
+                <div class="space-y-4">
+                    <div>
+                        <label for="titulo" class="block text-sm font-medium text-slate-300 mb-1">Título</label>
+                        <input type="text" id="titulo" required class="w-full bg-slate-900/80 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="Ex: Erro ao realizar login">
+                    </div>
+                    <div>
+                        <label for="descricao" class="block text-sm font-medium text-slate-300 mb-1">Descrição</label>
+                        <textarea id="descricao" required rows="4" class="w-full bg-slate-900/80 border border-slate-600 rounded-lg px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none" placeholder="Detalhe as informações deste chamado..."></textarea>
+                    </div>
+                </div>
+                <div class="mt-6 flex gap-3 justify-end">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-submit" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-medium transition-colors shadow-lg shadow-blue-600/20 flex items-center justify-center min-w-[100px]">
+                        Criar Chamado
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Container de Toasts (Notificações Flutuantes) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // Configuração da API
+        const API_URL = 'http://127.0.0.1:8000/chamados';
+        let chamados = [];
+        let draggedElementId = null;
+
+        // Referências aos elementos do DOM
+        const colTodo = document.getElementById('col-todo');
+        const colInProgress = document.getElementById('col-in-progress');
+        const colDone = document.getElementById('col-done');
+        const modal = document.getElementById('modal');
+        const modalContent = document.getElementById('modal-content');
+        const formChamado = document.getElementById('form-chamado');
+        const toastContainer = document.getElementById('toast-container');
+
+        // Inicialização quando a página carrega
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchChamados();
+            setupDragAndDrop();
+        });
+
+        // --- INTEGRAÇÃO COM A API ---
+
+        // 1. Listar Chamados (GET)
+        async function fetchChamados() {
+            showToast('Sincronizando chamados...', 'info');
+            try {
+                const response = await fetch(`${API_URL}/`);
+                if (!response.ok) throw new Error('Falha ao obter os chamados');
+                chamados = await response.json();
+                renderBoard();
+                showToast('Painel atualizado!', 'success');
+            } catch (error) {
+                console.error('Erro na requisição:', error);
+                showToast('Não foi possível conectar à API local.', 'error');
+                renderBoard(); // Renderiza estado vazio para feedback
+            }
+        }
+
+        // 2. Criar Chamado (POST)
+        async function handleCreate(event) {
+            event.preventDefault();
+            const btnSubmit = document.getElementById('btn-submit');
+            const titulo = document.getElementById('titulo').value.trim();
+            const descricao = document.getElementById('descricao').value.trim();
+
+            if (!titulo || !descricao) return;
+
+            // Feedback visual de carregamento no botão
+            btnSubmit.innerHTML = `<svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
+            btnSubmit.disabled = true;
+
+            try {
+                const response = await fetch(`${API_URL}/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ titulo, descricao })
+                });
+
+                if (!response.ok) throw new Error('Falha ao tentar criar o chamado');
+                
+                const newChamado = await response.json();
+                
+                // Garantir o status inicial caso a API não retorne explicitamente
+                if (!newChamado.status) newChamado.status = 'A Fazer';
+                
+                chamados.push(newChamado); // Atualiza estado local
+                renderBoard(); // Atualiza UI imediatamente
+                closeModal();
+                formChamado.reset();
+                showToast('Chamado criado com sucesso!', 'success');
+            } catch (error) {
+                console.error('Erro na criação:', error);
+                showToast('Erro ao criar o chamado. Verifique o console.', 'error');
+            } finally {
+                // Restaura o botão
+                btnSubmit.innerHTML = 'Criar Chamado';
+                btnSubmit.disabled = false;
+            }
+        }
+
+        // 3. Atualizar Status (PATCH)
+        async function updateStatus(id, newStatus) {
+            const chamado = chamados.find(c => c.id == id);
+            if (!chamado || chamado.status === newStatus) return;
+
+            const oldStatus = chamado.status;
+            
+            // Atualização Otimista: Muda na UI imediatamente antes da API confirmar
+            chamado.status = newStatus;
+            renderBoard();
+            showToast('Salvando alteração...', 'info');
+
+            try {
+                const response = await fetch(`${API_URL}/${id}/status?novo_status=${encodeURIComponent(newStatus)}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                if (!response.ok) throw new Error('Falha ao atualizar o status na API');
+                showToast('Chamado movido com sucesso!', 'success');
+            } catch (error) {
+                console.error('Erro na atualização:', error);
+                // Reverte em caso de falha da API
+                chamado.status = oldStatus;
+                renderBoard();
+                showToast('Falha ao salvar. O chamado voltou para a coluna anterior.', 'error');
+            }
+        }
+
+        // --- RENDERIZAÇÃO DA INTERFACE ---
+
+        function renderBoard() {
+            const cols = {
+                'A Fazer': colTodo,
+                'Em processo': colInProgress,
+                'Concluído': colDone
+            };
+
+            const counts = {
+                'A Fazer': 0,
+                'Em processo': 0,
+                'Concluído': 0
+            };
+
+            // Limpa as colunas atuais
+            Object.values(cols).forEach(col => { 
+                col.innerHTML = ''; 
+                col.classList.remove('drag-over'); 
+            });
+
+            // Popula os cartões
+            chamados.forEach(chamado => {
+                const status = chamado.status || 'A Fazer';
+                if (cols[status]) {
+                    cols[status].appendChild(createCardElement(chamado));
+                    counts[status]++;
+                }
+            });
+
+            // Atualiza contadores e lida com o "Estado Vazio"
+            Object.keys(cols).forEach(status => {
+                const colId = getColIdFromStatus(status);
+                document.getElementById(`count-${colId}`).textContent = counts[status];
+                
+                if (counts[status] === 0) {
+                    cols[status].innerHTML = `
+                        <div class="h-full flex items-center justify-center border-2 border-dashed border-slate-700/50 rounded-lg m-2 pointer-events-none">
+                            <div class="text-center">
+                                <svg class="mx-auto h-8 w-8 text-slate-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                                </svg>
+                                <p class="text-slate-500 text-sm font-medium">Nenhum chamado aqui</p>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function createCardElement(chamado) {
+            const card = document.createElement('div');
+            // Classes de estilo e interação do cartão
+            card.className = 'bg-slate-700/80 rounded-lg p-4 shadow-md cursor-grab active:cursor-grabbing border-l-4 hover:bg-slate-600 hover:shadow-lg transition-all select-none group relative overflow-hidden';
+            card.draggable = true;
+            card.dataset.id = chamado.id;
+
+            // Cores baseadas no status
+            if (chamado.status === 'A Fazer') card.classList.add('border-yellow-500');
+            else if (chamado.status === 'Em processo') card.classList.add('border-blue-500');
+            else if (chamado.status === 'Concluído') card.classList.add('border-emerald-500');
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs font-bold text-slate-300 bg-slate-800/80 px-2 py-1 rounded shadow-sm">
+                        #${chamado.id}
+                    </span>
+                    <!-- Ícone de arraste sutil -->
+                    <svg class="w-4 h-4 text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </div>
+                <h4 class="text-slate-100 font-semibold mb-1.5 leading-tight">${escapeHTML(chamado.titulo)}</h4>
+                <p class="text-slate-400 text-sm line-clamp-2 leading-snug">${escapeHTML(chamado.descricao)}</p>
+            `;
+
+            // Eventos nativos de Drag (Arraste)
+            card.addEventListener('dragstart', (e) => {
+                draggedElementId = chamado.id;
+                // Deferir a classe para não afetar o "ghost" gerado pelo navegador
+                setTimeout(() => card.classList.add('dragging'), 0);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', chamado.id);
+            });
+
+            card.addEventListener('dragend', () => {
+                card.classList.remove('dragging');
+                draggedElementId = null;
+                document.querySelectorAll('.column-drop-zone').forEach(zone => {
+                    zone.classList.remove('drag-over');
+                });
+            });
+
+            return card;
+        }
+
+        // --- SISTEMA DE DRAG AND DROP (ARRASTAR E SOLTAR) ---
+
+        function setupDragAndDrop() {
+            const dropZones = document.querySelectorAll('.column-drop-zone');
+
+            dropZones.forEach(zone => {
+                // Necessário para permitir o drop
+                zone.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (!zone.classList.contains('drag-over')) {
+                        zone.classList.add('drag-over');
+                    }
+                });
+
+                zone.addEventListener('dragleave', e => {
+                    // Impede o flicking ao passar por elementos filhos
+                    if (!zone.contains(e.relatedTarget)) {
+                        zone.classList.remove('drag-over');
+                    }
+                });
+
+                zone.addEventListener('drop', e => {
+                    e.preventDefault();
+                    zone.classList.remove('drag-over');
+                    const newStatus = zone.dataset.status;
+                    const id = e.dataTransfer.getData('text/plain') || draggedElementId;
+                    
+                    if (id && newStatus) {
+                        updateStatus(id, newStatus);
+                    }
+                });
+            });
+        }
+
+        // --- UTILITÁRIOS DA INTERFACE ---
+
+        function getColIdFromStatus(status) {
+            if (status === 'A Fazer') return 'todo';
+            if (status === 'Em processo') return 'in-progress';
+            if (status === 'Concluído') return 'done';
+            return 'todo';
+        }
+
+        function openModal() {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            // Pequeno delay para a transição do Tailwind funcionar
+            setTimeout(() => {
+                modalContent.classList.remove('scale-95', 'opacity-0');
+                modalContent.classList.add('scale-100', 'opacity-100');
+                document.getElementById('titulo').focus();
+            }, 10);
+        }
+
+        function closeModal() {
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 200);
+        }
+
+        // Sistema de Toasts e Logs de Console
+        function showToast(message, type = 'info') {
+            // Requisito: Log no console amigável
+            console.log(`[KANBAN - ${type.toUpperCase()}] ${message}`);
+
+            const toast = document.createElement('div');
+            
+            let bgClass = '';
+            let icon = '';
+            
+            if (type === 'success') {
+                bgClass = 'bg-emerald-900/95 border-emerald-700/50 text-emerald-100';
+                icon = `<svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+            } else if (type === 'error') {
+                bgClass = 'bg-red-900/95 border-red-700/50 text-red-100';
+                icon = `<svg class="w-5 h-5 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+            } else {
+                bgClass = 'bg-slate-800/95 border-slate-700/50 text-slate-100';
+                icon = `<svg class="w-5 h-5 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            }
+
+            toast.className = `toast-enter flex items-center gap-3 px-4 py-3 rounded-lg border backdrop-blur-md shadow-2xl ${bgClass} pointer-events-auto max-w-sm`;
+            toast.innerHTML = `
+                ${icon}
+                <p class="text-sm font-medium leading-snug">${message}</p>
+            `;
+
+            toastContainer.appendChild(toast);
+
+            // Remove o toast após 3.5 segundos
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-exit');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Prevenção de XSS na renderização de dados do usuário
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.toString()
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
