@@ -40,3 +40,18 @@ def atualizar_status_processo(db: Session, novo_status: str, chamado_id: str):
         db.refresh(condicao_chamado_processo)
     
     return condicao_chamado_processo
+
+
+def listar_chamados(db: Session):
+
+    todos_chamados = db.query(Chamados).all()
+
+    return todos_chamados
+
+
+def buscar_chamado_id(db: Session, chamado_id: int):
+
+
+    filtro_pesquisa = db.query(Chamados).filter_by(id = chamado_id).first()
+
+    return filtro_pesquisa
