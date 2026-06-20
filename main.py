@@ -1,8 +1,11 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware  # <-- Importa o segurança do CORS
+
 from app.config.database import SessionLocal, create_db_and_tables
 from app.models.usuarios import Usuario
 from app.api import chamados_routes
+# pyrefly: ignore [missing-import]
+from fastapi import FastAPI
+# pyrefly: ignore [missing-import]
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Kanban API")
 
