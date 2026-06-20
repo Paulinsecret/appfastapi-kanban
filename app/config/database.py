@@ -1,4 +1,5 @@
 from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 from app.models.usuarios import Base, Usuario
 from app.models.chamados import Chamados
 
