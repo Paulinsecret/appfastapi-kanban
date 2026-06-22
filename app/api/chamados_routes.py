@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.config.database import SessionLocal
 from app import crud
 from pydantic import BaseModel
-from models import chamados
+from app.models import chamados
 # --- ADICIONE ESTE BLOCO AQUI ---
 # Esse "Schema" define quais dados a API espera receber da tela
 class ChamadoCreate(BaseModel):
@@ -55,7 +55,7 @@ def atualizar_status_do_chamado(chamado_id: int, novo_status: str, db: Session =
 @router.delete("/{chamado_id}/delete")
 def deletar_chamado(chamado_id: int, db: Session = Depends(get_db)):
 
-    chamado_alvo = db.query(chamados.Chamados).filter(chamados.Chamados.id == chamado_id)
+    chamado_alvo = db.query(chamados.Chamados).filter(chamados.Chamados.id == chamado_id).first()
 
     if not chamado_alvo:
         return {"erro": "Esse chamado nem existe no banco de dados!"}

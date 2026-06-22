@@ -22,7 +22,7 @@ def criar_chamado(db: Session, titulo: str, descricao: str):
     db.refresh(novo_chamado)
     
     return novo_chamado
-def atualizar_status_processo(db: Session, novo_status: str, chamado_id: str):
+def atualizar_status_processo(db: Session, novo_status: str, chamado_id: int):
     id = chamado_id
     condicao_chamado_processo = db.query(Chamados).filter_by(id= chamado_id ).first()
 
